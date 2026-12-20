@@ -1,0 +1,12 @@
+{
+  "what": "A stochastic synth after Xenakis: one cycle of the wave is a handful of points joined by straight lines, and every cycle each point takes a random step. WILD, WALLS, POINTS, SWAY; six DICE (Gauss, Cauchy, arcsine...); SEL: HOLD, or STORM while held. The ARP is a CLOUD of notes thrown round the held keys (DENSITY, SPREAD, GRAVITY, GRID from free to the sixteenths); the SEQ is MARKOV, three tracks that learn which note follows which and improvise (FAITH, SIEVE). GRAINS, DRIFT and PAVILION in parallel, with CHAOS. 55 scales, Xenakis's sieves among them.",
+  "kinds": [
+    "synth",
+    "experimental"
+  ],
+  "play": "https://joakimeriksson.github.io/fm1-emu/",
+  "cheat": "https://github.com/jaak-stjaaques/Alea/blob/main/docs/OPERATOR-MANUAL.md",
+  "image": "docs/fmhub-card.png",
+  "color": "#F09C44",
+  "sounds": "presets"
+}

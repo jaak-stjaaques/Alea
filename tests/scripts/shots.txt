@@ -1,0 +1,90 @@
+# The screenshots of docs/screenshots and the hub card: tests/run_host.sh tests/scripts/shots.txt (ALEA)
+# boot 900, home 2950, edit 3400, env 3800, fx 5400, lfo 6300, cloud 9400, markov 17500, glo 18000, glo 2 18300
+# buttons: 0 OCT- 1 OCT+ 2 FX 3 SEL 4 ENV 5 LFO 6 EDIT 7 GLO 8 HOME 9 SAVE 10 ARP 11 SEQ 12 PLAY 13 REC
+# encoders: 0 SELECT 1 ALGORITHM 2..5 KNOB1..4 6 PRESETS
+# keys: bit 0 = F3; C4 = bit 7, E4 bit 11, G4 bit 14, C5 bit 19
+900 shot
+1000 enc 6 2
+1100 keys 0x80
+2950 shot
+3000 btn 6
+3400 shot
+3500 btn 4
+3800 shot
+3900 btn 2
+4000 enc 2 10
+4050 enc 3 15
+4100 keys 0x4880
+5400 shot
+5500 keys 0
+5600 btn 5
+5700 btn 5
+5800 enc 3 20
+6300 shot
+6400 btn 5
+6500 btn 10
+6600 btn 10
+6700 enc 3 10
+6800 enc 2 15
+7000 keys 0x4080
+9400 shot
+9500 keys 0
+9600 btn 10
+9700 btn 10
+# MARKOV: three tracks, note by note
+10000 btn 13
+10100 keys 0x80
+10150 keys 0
+10200 keys 0x800
+10250 keys 0
+10300 keys 0x4000
+10350 keys 0
+10400 btn 3
+10500 keys 0x80000
+10550 keys 0
+10600 keys 0x4000
+10650 keys 0
+10700 btn 3
+10800 keys 0x800
+10850 keys 0
+10900 keys 0x10000
+10950 keys 0
+11000 btn 13
+11100 enc 0 1
+11200 btn 13
+11300 keys 0x1
+11350 keys 0
+11400 btn 3
+11500 keys 0x80
+11550 keys 0
+11600 keys 0x10
+11650 keys 0
+11700 btn 3
+11800 btn 13
+11900 enc 0 1
+12000 btn 13
+12100 keys 0x200000
+12150 keys 0
+12200 keys 0x80000
+12250 keys 0
+12300 btn 3
+12400 keys 0x1000000
+12450 keys 0
+12500 keys 0x400000
+12550 keys 0
+12600 keys 0x200000
+12650 keys 0
+12700 btn 13
+12800 enc 2 -20
+12900 enc 0 -1
+13000 enc 2 -15
+13050 enc 3 4
+13100 enc 0 -1
+13200 btn 12
+17500 shot
+17600 btn 12
+17700 btn 7
+18000 shot
+18100 btn 7
+18300 shot
+18800 end
