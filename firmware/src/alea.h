@@ -6,9 +6,9 @@
  *                  a random step: up or down (WILD: how far), and a little earlier or later (SWAY). Each point is kept
  *                  near its home on a sine by two mirrors (WALLS): it bounces off them. WILD at 0: the points stand
  *                  still, a pure tone. Up: it growls, chirps, screams. SWAY far up: the pitch itself wanders.
- *   THE DICE       the steps are thrown with one of six distributions (DICE, the ALGORITHM encoder): UNIFORM, GAUSS,
+ *   THE DICE       the steps are thrown with one of six distributions (DICE, on EDIT): UNIFORM, GAUSS,
  *                  CAUCHY (now and then a huge leap), LOGISTIC, ARCSINE (mostly the extremes), EXPONENTIAL.
- *   THE VOICES     six, each with its own walk (POLY), or one with GLIDE (MONO). TONE: a low-pass on them all.
+ *   THE VOICES     up to six (VOICES), each with its own walk, or one with GLIDE (MONO). TONE: a low-pass on them all.
  *   STORM          (SEL held) everything wild while you hold it, and back when you let go.
  *   CLOUD (ARP)    the held keys throw notes around them at random moments: DENSITY, SPREAD, GRAVITY, GRID (0: free
  *                  as rain, 100: on the sixteenths).
@@ -87,7 +87,11 @@ static int32_t lpk_at(int32_t p)                /* a cutoff (Q8 pitch) -> a one-
 /* ============================================================================ the main loop's settings (published) */
 enum { DI_UNIFORM, DI_GAUSS, DI_CAUCHY, DI_LOGISTIC, DI_ARCSINE, DI_EXPO, DICES };
 static const char *const dice_names[DICES] = {"UNIFORM", "GAUSS", "CAUCHY", "LOGISTIC", "ARCSINE", "EXPONENTIAL"};
-static inline int32_t throw_dice(uint32_t dice, uint32_t *r) { return dist_q15[(dice % DICES) * 256u + (rnd_next(r) >> 8)]; }
+static inline int32_t throw_dice(uint32_t dice, uint32_t *r)   /* (CAUCHY's rare leaps go twice as far as the others' most) */
+{
+    int32_t v = dist_q15[(dice % DICES) * 256u + (rnd_next(r) >> 8)];
+    return dice == DI_CAUCHY ? v * 2 : v;
+}
 
 enum { LT_WILD, LT_WALLS, LT_PITCH, LT_TONE, LFO_TARGETS };
 static const char *const lfo_target_names[LFO_TARGETS] = {"WILD", "WALLS", "PITCH", "TONE"};
@@ -115,7 +119,7 @@ static int sieve_on(uint32_t sv, uint32_t step)
 static volatile int32_t wild_q15 = 6000, walls_q15 = 16000, sway_q15 = 3000;
 static volatile uint32_t npoints = 8, dice = DI_GAUSS;
 static volatile int32_t tone_q8 = 110 * 256;    /* TONE: the low-pass's cutoff (a pitch, Q8) */
-static volatile uint32_t mono;
+static volatile uint32_t nvoices = NVOI, mono;   /* VOICES: 1 (MONO) .. 6 */
 static volatile int32_t glide_k = 65536;        /* MONO's GLIDE: the share of the way a block (Q16; 65536: at once) */
 static volatile int32_t atk_step = 4000, dec_fall = 32000, sus_q15 = Q15, rel_fall = 32000;
 static volatile int32_t voice_lvl = 13000;
@@ -206,13 +210,15 @@ static void voice_cycle(voice_t *v, int32_t gain_q15)
     int32_t wild = mul15(w_wild, gain_q15), walls = w_walls, sway = mul15(w_sway, gain_q15);
     uint32_t d = w_dice;
     /* the heights: a walk of the speed (it drifts, then turns), and a walk of the place on it; the walls mirror */
-    int32_t vmax = wild >> 2;
+    /* (most of a step is the throw itself, so the dice's own shape is heard: CAUCHY's rare leaps, ARCSINE's extremes;
+     * a small drift underneath keeps the wave moving between throws) */
+    int32_t vmax = wild >> 4;
     for (uint32_t i = 0; i < n; i++) {
-        int32_t vv = v->vel[i] + mul15(throw_dice(d, &v->rnd), wild >> 2);
+        int32_t vv = v->vel[i] + mul15((int32_t)rnd_next(&v->rnd) - 32768, wild >> 5);
         if (vv > vmax) vv = 2 * vmax - vv;
         if (vv < -vmax) vv = -2 * vmax - vv;
         v->vel[i] = clampi(vv, -vmax, vmax);
-        int32_t o = v->off[i] + v->vel[i] + mul15(throw_dice(d, &v->rnd), wild >> 3);
+        int32_t o = v->off[i] + v->vel[i] + mul15(throw_dice(d, &v->rnd), wild >> 1);
         o -= o >> 9;                            /* (a faint pull home: WILD back at 0, the wave settles into its sine) */
         for (uint32_t k = 0; k < 3u && (o > walls || o < -walls); k++) {   /* (the mirrors) */
             if (o > walls) { o = 2 * walls - o; v->vel[i] = -v->vel[i]; }
@@ -318,14 +324,15 @@ static void key_on_v(uint8_t note, int32_t pitch, int32_t vel)
         voice_start(0, note, pitch, vel, legato);
         return;
     }
-    uint32_t pick = NVOI, oldest = ~0u;
-    for (uint32_t i = 0; i < NVOI; i++)         /* the same note again: that voice */
+    uint32_t nv = nvoices < 1u ? 1u : nvoices > NVOI ? NVOI : nvoices;
+    uint32_t pick = nv, oldest = ~0u;
+    for (uint32_t i = 0; i < nv; i++)           /* the same note again: that voice */
         if ((vo[i].gate || vo[i].env) && vo[i].note == note) { pick = i; break; }
-    if (pick == NVOI)
-        for (uint32_t i = 0; i < NVOI; i++) if (!vo[i].gate && !vo[i].env) { pick = i; break; }
-    if (pick == NVOI)                           /* none free: the oldest let go, else the oldest */
-        for (uint32_t pass = 0; pass < 2u && pick == NVOI; pass++)
-            for (uint32_t i = 0; i < NVOI; i++)
+    if (pick == nv)
+        for (uint32_t i = 0; i < nv; i++) if (!vo[i].gate && !vo[i].env) { pick = i; break; }
+    if (pick == nv)                             /* none free: the oldest let go, else the oldest */
+        for (uint32_t pass = 0; pass < 2u && pick == nv; pass++)
+            for (uint32_t i = 0; i < nv; i++)
                 if ((pass || !vo[i].gate) && vo[i].age < oldest) { oldest = vo[i].age; pick = i; }
     voice_start(pick, note, pitch, vel, 0);
 }
@@ -388,6 +395,7 @@ static int32_t step_pitch(int32_t step);        /* (the scale: dinghy.c) */
 static struct { int16_t step[HELD_MAX]; uint8_t n; } held_pub;   /* the held keys, as steps (main loop) */
 static volatile uint32_t held_seq;
 static volatile uint32_t arp_on;
+static volatile uint32_t chance_pct = 100;      /* CHANCE (ALGORITHM): the chance a note of the CLOUD or of MARKOV plays */
 static volatile int32_t cl_density = 50, cl_spread = 30, cl_gravity = 50, cl_grid = 0;
 static uint32_t cl_rnd = 0x2545F491u;
 static int32_t cl_wait;                         /* samples to the next note */
@@ -437,6 +445,7 @@ static void cloud_fire(void)
 {
     uint8_t n = held_pub.n;
     if (!n) return;
+    if (rnd_next(&cl_rnd) % 100u >= chance_pct) return;   /* CHANCE: this one stays silent */
     int32_t base = held_pub.step[rnd_next(&cl_rnd) % n];
     int32_t sp = cl_spread * 35;                /* (Q8 of steps: SPREAD 100: most within an octave, a few two) */
     int32_t off = (throw_dice(DI_GAUSS, &cl_rnd) * sp) >> 15;
@@ -529,6 +538,7 @@ static void markov_block(uint32_t n)
         }
         trk_prev[t] = tk;
         if (!sieve_on(tr->sieve, s)) tk = 0;    /* SIEVE: this step may not sound */
+        if (tk && rnd_next(&trk_rnd) % 100u >= chance_pct) tk = 0;   /* CHANCE: nor this one, this time */
         tr->played[s] = tk;
         if (!tk) continue;
         int32_t p = step_pitch((int32_t)tk - 128);
@@ -655,7 +665,7 @@ static void alea_block(int32_t *out, uint32_t frames)
         w_np = npoints;
 
         /* ---- the voices: envelope, glide, the step this block */
-        uint32_t nv = mono ? 1u : NVOI;
+        uint32_t nv = mono ? 1u : nvoices < 1u ? 1u : nvoices > NVOI ? NVOI : nvoices;
         {
             static const int32_t share[NVOI + 1u] = {Q15, Q15, 23170, 18919, 16384, 14654, 13377};   /* 1 / sqrt(n) */
             uint32_t on = 0;

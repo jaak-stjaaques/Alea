@@ -21,8 +21,11 @@ with those odds.
 - **The wave**: **WILD** (how far each point steps), **WALLS** (the two mirrors each point bounces between, round its
   home on a sine), **POINTS** (3 to 12 a cycle: buzzy to complex), **SWAY** (the points step in time too; far up,
   the pitch itself wanders).
-- **The DICE** (the ALGORITHM encoder): the distribution every step is thrown with, as Xenakis threw them: UNIFORM,
-  GAUSS, CAUCHY (now and then a huge leap), LOGISTIC, ARCSINE (mostly the extremes), EXPONENTIAL.
+- **The DICE** (on EDIT): the distribution every step is thrown with, as Xenakis threw them, each its own sound:
+  UNIFORM, GAUSS, CAUCHY (calm, with sudden leaps), LOGISTIC, ARCSINE (mostly the extremes: the roughest),
+  EXPONENTIAL (the gentlest).
+- **CHANCE** (the ALGORITHM encoder): the chance each note of the CLOUD and of MARKOV plays, 100 % at power-on. Turn it
+  down to thin them out, back up to bring everything back.
 - **SEL**: tap for **HOLD** (the notes go on), hold for **STORM** (everything wild while you hold it, and back).
 - **CLOUD** (ARP): **DENSITY** (half a note to 20 notes a second), **SPREAD**, **GRAVITY** (pulled down, centred, lifted),
   **GRID** (0: notes fall at truly random moments, like rain; 100: on the sixteenths).
@@ -31,14 +34,14 @@ with those odds.
   Record the CLOUD straight into a track, and MARKOV learns from the cloud.
 - **Three effects in parallel**: **GRAINS** (a granular cloud), **DRIFT** (an echo whose time takes a random walk),
   **PAVILION** (a large dark hall), and **CHAOS**: one knob for how restless all three are.
-- Six voices (or one, with GLIDE), TONE, an ADSR, an LFO (WILD, WALLS, PITCH, TONE; a **WALK** shape); 55 scales at the
+- One to six voices (MONO with GLIDE), TONE, an ADSR, an LFO (WILD, WALLS, PITCH, TONE; a **WALK** shape); 55 scales at the
   end, among them seven of Xenakis's **sieves**; 8 sounds and 8 USER slots. Every button does what it says; one page
   each.
 - **Dinghy inside**: MIDI clock sync, MIDI in and out, USB audio, FM‑1 Mirror, the backup page.
 
 [Read the operator manual](docs/OPERATOR-MANUAL.md) · [Credits and licenses](LICENSING.md) · [Changelog](CHANGELOG.md)
 
-**Version 0.0.1** builds as `alea_0.0.1.fwsc` (on the `build` branch; a tagged release: `alea-0.0.1.fwsc`). The
+**Version 0.0.2** builds as `alea_0.0.2.fwsc` (on the `build` branch; a tagged release: `alea-0.0.2.fwsc`). The
 host tests and the sound check pass.
 
 ## Build
@@ -46,7 +49,7 @@ host tests and the sound check pass.
 ALEA builds like [Dinghy](https://github.com/zvenson/dinghy), the platform it is written on: Python 3 with Pillow,
 the JieLi toolchain (`tools/get_toolchain.sh`) and three files of the JieLi AC79 SDK, then `sh build.sh` (macOS:
 through Docker). `sh tests/run_host.sh` runs ALEA on your computer: the screens as PNG, the sound as WAV;
-`python3 tests/sound_check.py` checks the pitch, WILD, SWAY and STORM, the CLOUD and its GRID, MARKOV's FAITH and
+`python3 tests/sound_check.py` checks the pitch, the DICE, VOICES, CHANCE, WILD, SWAY and STORM, the CLOUD and its GRID, MARKOV's FAITH and
 SIEVE, each effect, every sound and the worst case.
 Every push to `main` builds the package on GitHub and leaves it on the `build` branch. A release is a pull request that
 raises the version and adds to the changelog: merging it tags it and publishes the release.

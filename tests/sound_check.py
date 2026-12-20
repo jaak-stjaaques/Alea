@@ -6,6 +6,10 @@
 
   PITCH     every key, WILD 0 (STILL: the points stand on their sine), SWAY 0, the effects off, the CHROMATIC scale: the
             pitch against the key, in cents
+  DICE      every DICE on one note, WILD 60: each its own: ARCSINE far rougher than EXPONENTIAL, CAUCHY calm with
+            leaps
+  VOICES    VOICES 2, four keys held one after another: only the last two sound
+  CHANCE    ALGORITHM (CHANCE) at 0: the CLOUD silent; at 50: about half its notes
   WILD      WILD 0, 50, 100 on one note: the wave gets rougher (its slope's RMS against a sine's), never over the ceiling
   STEADY    WILD 100 on C2, C4 and C6: about as rough (each step is scaled by the cycle's length: high notes not wilder)
   SWAY      SWAY 0: the pitch holds; SWAY 100: it wanders
@@ -196,6 +200,54 @@ def steady():
     check(hi / lo < 4, f"WILD 100 about as wild on C2, C4, C6: cycle-to-cycle change {r[0]:.2f}, {r[1]:.2f}, {r[2]:.2f}")
 
 
+def dice():
+    print("DICE")
+    med, leap = [], []
+    names = ["UNIFORM", "GAUSS", "CAUCHY", "LOGISTIC", "ARCSINE", "EXPONENTIAL"]
+    for d in range(6):
+        lines = STILL + [f"600 enc {K1} 60", "650 btn 6", f"660 enc {K1} -9", f"670 enc {K1} {d}", "680 btn 8",
+                         f"1000 keys {C4}", "4000 keys 0"]
+        a = run(f"dice{d}", lines, 4500)
+        s = seg(a, 1.5, 3.9)
+        per = int(round(FS / 261.63))
+        ch = sorted(rms([s[i] - s[i - per] for i in range(k, k + per)]) for k in range(per, len(s) - per, per))
+        med.append(ch[len(ch) // 2])
+        leap.append(ch[int(len(ch) * 0.99)] / (med[-1] + 1))
+        peak = max(abs(v) for v in a)
+        check(peak <= 17500, f"{names[d]:11s}: change a cycle {med[-1]:4.0f}, its biggest x{leap[-1]:.1f} that, PEAK {peak}")
+    check(med[4] > 2.5 * med[5], f"ARCSINE rougher than EXPONENTIAL: {med[4]:.0f} against {med[5]:.0f}")
+    check(leap[2] > 1.8 * leap[1] and med[2] < med[1], f"CAUCHY calmer than GAUSS ({med[2]:.0f} / {med[1]:.0f}), with leaps (x{leap[2]:.1f} / x{leap[1]:.1f})")
+
+
+def goertzel(x, f):
+    c, s1, s2 = 2 * math.cos(2 * math.pi * f / FS), 0.0, 0.0
+    for v in x:
+        s1, s2 = v + c * s1 - s2, s1
+    return math.sqrt(max(0.0, s1 * s1 + s2 * s2 - c * s1 * s2)) / len(x)
+
+
+def voices():
+    print("VOICES")
+    lines = STILL + ["600 btn 6", f"610 enc {K3} -4", "620 btn 8",   # (6 -> 2)
+                     f"1000 keys {C4}", f"1100 keys {C4 | E4}", f"1200 keys {C4 | E4 | G4}", f"1300 keys {C4 | E4 | G4 | C5}",
+                     "3000 keys 0"]
+    a = run("voices2", lines, 3500)
+    s = seg(a, 1.8, 2.8)
+    e = [goertzel(s, 440 * 2 ** ((m - 69) / 12)) for m in (60, 64, 67, 72)]
+    check(e[2] > 10 * e[0] and e[3] > 10 * e[1], f"VOICES 2: G4 and C5 sound ({e[2]:.0f}, {e[3]:.0f}), C4 and E4 gave way ({e[0]:.0f}, {e[1]:.0f})")
+
+
+def chance():
+    print("CHANCE")
+    base = STILL + PERC + ["700 btn 10", "750 btn 10"]
+    full = run("chance100", base + [f"1000 keys {C4}", "9000 keys 0"], 9500)
+    half = run("chance50", base + [f"800 enc {E_ALG} -10", f"1000 keys {C4}", "9000 keys 0"], 9500)
+    none = run("chance0", base + [f"800 enc {E_ALG} -20", f"1000 keys {C4}", "9000 keys 0"], 9500)
+    n1, n2 = len(onsets(full, 1.0, 9.0)), len(onsets(half, 1.0, 9.0))
+    q = rms(seg(none, 1.0, 9.0))
+    check(0.3 < n2 / max(1, n1) < 0.75 and q < 5, f"CHANCE 50: {n2} notes where 100 played {n1}; CHANCE 0: silent (RMS {q:.1f})")
+
+
 def sway():
     print("SWAY")
     sd = []
@@ -337,6 +389,9 @@ def transpose():
 
 build()
 pitch()
+dice()
+voices()
+chance()
 wild()
 steady()
 sway()

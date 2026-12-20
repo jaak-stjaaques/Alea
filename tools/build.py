@@ -63,7 +63,7 @@ SCREEN_NAME = "ALEA"               # the update loader's screen (FM-1, ldr_scree
 SCREEN_COLOUR = 0xF4E8              # the terracotta, #F09C44
 FM1_PRODUCT = "FM-1_418277"         # ALEA keeps this identity across releases
 PRODUCT = FM1_PRODUCT
-VERSION = "0.0.1"                   # APP_VER (a release build: --release X.Y)
+VERSION = "0.0.2"                   # APP_VER (a release build: --release X.Y)
 # ALEA's versions count up in the last place: 0.0.1, 0.0.2 ... The `build` branch keeps alea_VERSION.fwsc.
 
 

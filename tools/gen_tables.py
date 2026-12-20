@@ -11,9 +11,10 @@
   lp_k        a one-pole low-pass's coefficient for a cutoff in quarter semitones from MIDI note 0 (Q16)
   hann_q15    a Hann window, 256 steps (+1), Q15: the grains
   dist_q15    the DICE: six of the distributions Xenakis threw his random walks with, as their inverse CDFs (a uniform
-              number in, a number of that distribution out), 256 steps each, Q15, all scaled to the same middle spread
-              (half the throws land within +-0.35) and clipped at +-1: UNIFORM, GAUSS, CAUCHY (rare huge leaps),
-              LOGISTIC, ARCSINE (mostly the extremes), EXPONENTIAL (mostly tiny, now and then far)
+              number in, a number of that distribution out), 256 steps each, Q15, clipped at +-1. Each keeps its own
+              character: UNIFORM (every size alike, +-1), GAUSS (mostly middling), CAUCHY (almost always tiny, now and
+              then a leap across everything), LOGISTIC (between the two), ARCSINE (nearly always to the extremes),
+              EXPONENTIAL (mostly tiny, a short tail)
   expo_q12    -ln(u) for u = (i + 0.5) / 256: the wait to the next note of a Poisson stream (CLOUD), in its mean (Q12)
 """
 import math
@@ -62,13 +63,11 @@ dists = [
     lambda u: math.sin(math.pi * (u - 0.5)),                    # ARCSINE
     lambda u: math.log(2 * u) if u < 0.5 else -math.log(2 * (1 - u)),   # EXPONENTIAL (both ways: Laplace)
 ]
+SCALE = [1.0, 0.30, 0.012, 0.11, 1.0, 0.07]                    # (each its own: not one common spread)
 vals = []
-for f in dists:
+for f, k in zip(dists, SCALE):
     us = [(i + 0.5) / 256 for i in range(256)]
-    xs = [f(u) for u in us]
-    med = sorted(abs(x) for x in xs)[128]                      # the middle spread: half within it
-    s = 0.35 / med
-    vals += [max(-32767, min(32767, round(32767 * x * s))) for x in xs]
+    vals += [max(-32767, min(32767, round(32767 * f(u) * k))) for u in us]
 table("int16_t", "dist_q15", vals, 16)
 table("uint16_t", "expo_q12", [min(65535, round(4096 * -math.log((i + 0.5) / 256))) for i in range(256)], 16)
 

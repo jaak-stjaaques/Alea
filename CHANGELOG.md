@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.0.2
+
+- **The DICE sound different now.** Each distribution keeps its own shape (they were all scaled alike), and most of
+  each step is the throw itself (it was mostly a drift that summed many throws, which sounds the same whatever the
+  dice). At the same WILD: ARCSINE is the roughest, UNIFORM next, then GAUSS, LOGISTIC, CAUCHY (calm, with sudden leaps
+  twice as far as any other) and EXPONENTIAL (the gentlest).
+- **ALGORITHM is CHANCE**: the chance each note of the CLOUD and of MARKOV plays, 100 % at power-on (it changed the
+  DICE, which stay on EDIT). Shown on the CLOUD and SEQ pages while under 100 %.
+- **VOICES: MONO, 2, 3, 4, 5 or 6**; the sound line shows a dot for each voice in use.
+- The sound line: HOLD and STORM no longer write over the voices' dots (when the name and the tag do not both fit,
+  the tag takes the name's place).
+- The sound check: the DICE, VOICES and CHANCE.
+
 ## 0.0.1
 
 The first ALEA, on Dinghy (taken from CEPHEID 0.0.3's platform): a stochastic synth after Iannis Xenakis. See

@@ -6,7 +6,7 @@
  * The scale comes last.
  *
  *   HOME  WILD, WALLS, POINTS, SWAY (the wave's walk)
- *   EDIT  DICE (the distribution the steps are thrown with), TONE, VOICES, GLIDE
+ *   EDIT  DICE (the distribution the steps are thrown with), TONE, VOICES (1 .. 6), GLIDE
  *   ENV   ATTACK, DECAY, SUSTAIN, RELEASE
  *   FX    GRAINS, DRIFT, PAVILION, CHAOS (how restless all three are)
  *   LFO   TARGET, RATE, DEPTH, SHAPE (WALK: a random walk). LFO again: on / off
@@ -14,7 +14,8 @@
  *   SEQ   MARKOV, three tracks (SELECT picks one): FAITH, SIEVE, STEPS, RATE. Hold SEQ: clear the track
  *   GLO   KEY, SCALE, TEMPO, PURE (GLO again: CONCERT, MIDI CH, SYNC)
  *   SEL   tap: HOLD (the notes go on; tap again to let them go). Hold it: STORM (everything wild while you hold it)
- *   SELECT the track.  ALGORITHM the DICE.  PRESETS the sounds.  SAVE into a USER slot
+ *   SELECT the track.  ALGORITHM: CHANCE (how many of the CLOUD's and MARKOV's notes play).  PRESETS the sounds.
+ *   SAVE into a USER slot
  *
  * The files: alea.h (the voices, CLOUD, MARKOV, the effects, the limiter; the audio interrupt), scale.h (the scales),
  * this file (the keys, the sounds, the pages). platform.c and the kit_*.h are Dinghy's. */
@@ -125,7 +126,7 @@ enum {
 typedef struct { uint8_t lo, hi, step; } pdef_t;
 static const pdef_t pdef[NPARAM] = {
     {0, 100, 1}, {0, 100, 1}, {3, NPT, 1}, {0, 100, 1},
-    {0, DICES - 1, 1}, {0, 100, 2}, {0, 1, 1}, {0, 100, 2},
+    {0, DICES - 1, 1}, {0, 100, 2}, {1, NVOI, 1}, {0, 100, 2},
     {0, 100, 2}, {0, 100, 2}, {0, 100, 2}, {0, 100, 2},
     {0, 100, 2}, {0, 100, 2}, {0, 100, 2}, {0, 100, 2},
     {0, LFO_TARGETS - 1, 1}, {0, 100, 2}, {0, 100, 2}, {0, LFO_SHAPES - 1, 1}, {0, 1, 1},
@@ -135,7 +136,7 @@ static const pdef_t pdef[NPARAM] = {
 typedef struct { uint8_t v[NPARAM]; uint8_t pad[48 - NPARAM]; } patch_t;
 static patch_t pat;
 
-enum { VO_POLY, VO_MONO };
+enum { VO_MONO = 1, VO_POLY = NVOI };          /* VOICES: 1 (MONO) .. 6 */
 static const uint8_t defaults[NPARAM] = {
     30, 40, 8, 10,
     DI_GAUSS, 80, VO_POLY, 20,
@@ -240,7 +241,6 @@ static uint32_t lfo_mhz(void)                   /* 0.02 .. 10 Hz, in thousandths
 static uint32_t bpm_now(void) { uint32_t b = (clock_bpm10() + 5u) / 10u; return b < 30u ? 30u : b > 300u ? 300u : b; }
 static int32_t tone_of(uint8_t v) { return (52 + v * 66 / 100) * 256; }   /* TONE: 147 Hz .. 12.5 kHz (a pitch, Q8) */
 static int32_t wild_of(uint8_t v) { return v * v * 2 + v * 20; }         /* (slow at first: the fine end is the musical one) */
-static const char *const voices_names[2] = {"POLY 6", "MONO"};
 
 static void sound_publish(void)
 {
@@ -250,7 +250,8 @@ static void sound_publish(void)
     sway_q15 = pat.v[PR_SWAY] * 327;
     dice = pat.v[PR_DICE];
     tone_q8 = tone_of(pat.v[PR_TONE]);
-    mono = pat.v[PR_VOICES] == VO_MONO;
+    nvoices = pat.v[PR_VOICES];
+    mono = nvoices <= 1u;
     glide_k = pat.v[PR_GLIDE] ? (int32_t)(300000u / blocks_of(time_ms[pat.v[PR_GLIDE] * 60u / 100u])) : 65536;
     if (glide_k > 65536) glide_k = 65536;
     voice_lvl = mono ? 12500 : 12500;
@@ -563,7 +564,7 @@ static void fmt_param(char *b, uint8_t id)
     case PR_POINTS: fmt(b, v, " POINTS"); return;
     case PR_DICE: put_str(b, dice_names[v % DICES]); return;
     case PR_TONE: if (v >= 100u) put_str(b, "OPEN"); else fmt_hz(b, pitch_hz_q8(tone_of(v)) * 1000u / 256u); return;
-    case PR_VOICES: put_str(b, voices_names[v & 1u]); return;
+    case PR_VOICES: if (v <= 1u) put_str(b, "MONO"); else fmt(b, v, " VOICES"); return;
     case PR_GLIDE: if (!v) put_str(b, "OFF"); else fmt_ms(b, time_ms[v * 60u / 100u]); return;
     case PR_ATK: fmt_ms(b, time_ms[v * 70u / 100u]); return;
     case PR_DEC: case PR_REL: fmt_ms(b, time_ms[v * 85u / 100u]); return;
@@ -605,12 +606,19 @@ static void draw_sound_line(void)
 {
     char b[32];
     cv_begin(UI_WIDTH, 16, C_BG);
+    uint32_t nv = pat.v[PR_VOICES] < 1u ? 1u : pat.v[PR_VOICES] > NVOI ? NVOI : pat.v[PR_VOICES];
+    int32_t dots = (int32_t)UI_WIDTH - 52 - (int32_t)nv * 7;   /* (a dot a voice in use, lit while it sounds) */
+    for (uint32_t i = 0; i < nv; i++) cv_disc(dots + 3 + (int32_t)i * 7, 8, 2, voice_pub[i] >= 0 ? C_DICE : C_RULE);
+    /* the sound's name, and HOLD or STORM after it; when both do not fit before the dots, the tag takes the name's place */
+    const char *tag = storm_pub > 4000 ? "STORM" : hold_on ? "HOLD" : 0;
+    uint16_t tc = storm_pub > 4000 ? C_RED : C_DICE;
     preset_name(preset, b);
-    int32_t x = cv_text(0, 1, &UI_SMALL, b, C_INK, C_BG);
-    if (storm_pub > 4000) x = cv_text(x + 8, 1, &UI_SMALL, "STORM", C_RED, C_BG);
-    else if (hold_on) x = cv_text(x + 8, 1, &UI_SMALL, "HOLD", C_DICE, C_BG);
-    for (uint32_t i = 0; i < NVOI; i++)         /* (a dot a voice, lit while it sounds) */
-        cv_disc((int32_t)UI_WIDTH - 94 + (int32_t)i * 7, 8, 2, voice_pub[i] >= 0 ? C_DICE : C_RULE);
+    int32_t room = dots - 6;
+    if (tag && text_w(&UI_SMALL, b) + 8 + text_w(&UI_SMALL, tag) > room) cv_text(0, 1, &UI_SMALL, tag, tc, C_BG);
+    else {
+        int32_t x = cv_text(0, 1, &UI_SMALL, b, C_INK, C_BG);
+        if (tag) cv_text(x + 8, 1, &UI_SMALL, tag, tc, C_BG);
+    }
     int32_t w = 44, x0 = (int32_t)UI_WIDTH - w, lv = clampi(out_lev_pub * w / 20000, 0, w);
     cv_rect(x0, 6, w, 5, C_GRAPH);
     cv_rect(x0, 6, lv, 5, lim_pub < 30000 ? C_RED : C_DICE_DIM);
@@ -790,6 +798,16 @@ static void draw_lfo_pic(void)
     cv_blit(UI_LEFT, PIC_Y);
 }
 
+static void draw_chance(int32_t W)              /* CHANCE (ALGORITHM), top right, when it is under 100 */
+{
+    if (chance_pct >= 100u) return;
+    char b[16];
+    put_str(put_num(put_str(b, "CHANCE "), (int32_t)chance_pct, 0), "%");
+    int32_t w = text_w(&UI_SMALL, b);
+    cv_rect(W - w - 2, 0, w + 2, UI_SMALL.h, C_BG);
+    cv_text(W - w, 0, &UI_SMALL, b, C_DICE, C_BG);
+}
+
 /* --- ARP: the CLOUD, its last notes as dots drifting left as they age (the newest on the right), the held keys as
  * lines across */
 static void draw_arp_pic(void)
@@ -820,6 +838,7 @@ static void draw_arp_pic(void)
             cv_disc(x, clampi(y, 2, PIC_H - 3), age < 4410u ? 2 : 1, blend(C_GRAPH, C_SAND, fade));
         }
     }
+    draw_chance(W);
     cv_blit(UI_LEFT, PIC_Y);
 }
 
@@ -862,6 +881,7 @@ static void draw_seq_pic(void)
             }
         }
     }
+    draw_chance(W);
     cv_blit(UI_LEFT, PIC_Y);
 }
 
@@ -1032,7 +1052,7 @@ static void draw_footer(uint8_t page)
     switch (page) {
     case P_HOME: ui_footer(hold_on ? "SEL: LET GO   HOLD SEL: STORM" : "SEL: HOLD   HOLD SEL: STORM", hold_on ? C_DICE : C_OFF); break;
     case P_FX: ui_footer("CHAOS: TAME .. RESTLESS", C_OFF); break;
-    case P_EDIT: ui_footer("ALGORITHM: THE DICE", C_OFF); break;
+    case P_EDIT: ui_footer("DICE: THE SHAPE OF THE STEPS", C_OFF); break;
     case P_ENV: ui_footer("EVERY VOICE, EVERY NOTE", C_OFF); break;
     case P_LFO: ui_footer("LFO: ON / OFF", C_OFF); break;
     case P_ARP: ui_footer(pat.v[PR_ARP_LATCH] ? "HOLD ARP: LATCH OFF" : "ARP: ON/OFF  HOLD: LATCH", C_OFF); break;
@@ -1048,7 +1068,7 @@ static void draw_footer(uint8_t page)
 static uint32_t page_state(uint8_t page)
 {
     uint32_t h = 2166136261u;
-    MIX(set.key); MIX(set.scale); MIX(set.pure); MIX(set.concert); MIX(set.octave); MIX(hold_on); MIX(cur_trk); MIX(rec_on);
+    MIX(set.key); MIX(set.scale); MIX(set.pure); MIX(set.concert); MIX(set.octave); MIX(hold_on); MIX(cur_trk); MIX(rec_on); MIX(chance_pct);
     for (uint32_t i = 0; i < NPARAM; i++) MIX(pat.v[i]);
     switch (page) {
     case P_HOME: MIX(wave_seq_pub >> 3); MIX(note_pub >> 4); break;
@@ -1233,7 +1253,7 @@ static void app_main(void)
             say(msg);
         }
 
-        /* ---- encoders: SELECT the track; ALGORITHM the DICE; PRESETS a sound */
+        /* ---- encoders: SELECT the track; ALGORITHM: CHANCE; PRESETS a sound */
         int32_t e = fm1_enc_take(ENC_SELECT);
         if (e) {
             cur_trk = (uint8_t)step_clamp(cur_trk, e, 0, NTRK - 1);
@@ -1244,10 +1264,11 @@ static void app_main(void)
             *p = 0;
             say(msg);
         }
-        e = fm1_enc_take(ENC_ALGORITHM);
+        e = fm1_enc_take(ENC_ALGORITHM);           /* CHANCE: how many of the CLOUD's and MARKOV's notes play */
         if (e) {
-            param_turn(PR_DICE, e);
-            put_str(put_str(msg, "DICE: "), dice_names[pat.v[PR_DICE] % DICES]);
+            chance_pct = (uint32_t)step_clamp((int32_t)chance_pct, e * 5, 0, 100);
+            char *p = put_num(put_str(msg, "CHANCE "), (int32_t)chance_pct, 0);
+            put_str(p, chance_pct >= 100u ? "%: EVERY NOTE" : chance_pct ? "%" : "%: SILENCE");
             say(msg);
         }
         e = fm1_enc_take(ENC_PRESETS);
@@ -1338,7 +1359,7 @@ static void app_main(void)
         uint32_t vs = 0;
         for (uint32_t i = 0; i < NVOI; i++) vs = vs << 1 | (voice_pub[i] >= 0);
         uint32_t ls = (uint32_t)(out_lev_pub >> 9) ^ (uint32_t)preset << 12 ^ (uint32_t)hold_on << 17 ^ (uint32_t)(storm_pub > 4000) << 18 ^
-                      vs << 19 ^ (uint32_t)(lim_pub < 30000) << 26 ^ (uint32_t)page << 27;
+                      vs << 19 ^ (uint32_t)(lim_pub < 30000) << 26 ^ (uint32_t)page << 27 ^ (uint32_t)pat.v[PR_VOICES] << 29;
         if (ls != drawn_line) { draw_sound_line(); drawn_line = ls; }
         uint32_t ps = page_state(page), rs = row_state(page);
         if (whole || ps != drawn_state || rs != drawn_rows) {

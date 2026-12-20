@@ -15,8 +15,8 @@ walls** it bounces off.
 - Small steps: the tone shimmers and breathes, never quite the same twice.
 - Big steps: it growls, chirps, crackles and screams.
 
-The steps are thrown with one of six **DICE**, the probability distributions Xenakis used: some throw evenly, some
-mostly small with a rare huge leap.
+The steps are thrown with one of six **DICE** (on EDIT), the probability distributions Xenakis used: some throw
+evenly, some mostly to the extremes, some mostly small with a rare huge leap. Each sounds different.
 
 The same idea runs through the rest of ALEA:
 
@@ -51,18 +51,20 @@ goes wild while you hold it, and settles again when you let go).
 2. Turn knob 1 (**WILD**) down to **STILL**: the points stop, the tone goes pure. Now turn it up slowly: the tone
    starts to breathe, then grain, then growl.
 3. Turn knob 2 (**WALLS**) up: the points may wander further, and the sound gets bigger and rougher.
-4. Turn **ALGORITHM** (the DICE): CAUCHY gives sudden leaps, ARCSINE throws mostly to the walls (hard and bright).
+4. On **EDIT**, turn knob 1 (the **DICE**): CAUCHY is calm with sudden leaps, ARCSINE throws mostly to the walls
+   (rough and bright), EXPONENTIAL is the gentlest.
 5. **Hold SEL** for a moment: a STORM. Let go: it calms down.
 6. Press **ARP** twice (to its page, then on): hold two keys. The CLOUD rains notes round them.
 7. Press **REC**, play a little phrase on the keys one note at a time (SEL: a rest), press REC again, then **PLAY**.
-   On the SEQ page turn knob 1 (**FAITH**) down: MARKOV starts improvising with your phrase.
+   On the SEQ page turn knob 1 (**FAITH**) down: MARKOV starts improvising with your phrase. Turn **ALGORITHM**
+   (CHANCE) down: fewer notes play, from the CLOUD and from MARKOV alike.
 
 ## The buttons
 
 | Button | What it does |
 | --- | --- |
 | **HOME** | WILD, WALLS, POINTS, SWAY: the wave's walk. The picture: the wave as it is now, the note, the dice. |
-| **EDIT** | DICE, TONE, VOICES, GLIDE. The picture: the DICE's distribution. |
+| **EDIT** | DICE, TONE, VOICES (1 to 6), GLIDE. The picture: the DICE's distribution. |
 | **ENV** | ATTACK, DECAY, SUSTAIN, RELEASE: every voice's envelope. |
 | **FX** | GRAINS, DRIFT, PAVILION, CHAOS: the three effects and how restless they are, all on one page. |
 | **LFO** | TARGET, RATE, DEPTH, SHAPE. LFO again: on / off. |
@@ -78,8 +80,11 @@ goes wild while you hold it, and settles again when you let go).
 | Encoder | |
 | --- | --- |
 | **SELECT** | The MARKOV track: 1, 2, 3 (it opens the SEQ page) |
-| **ALGORITHM** | The DICE, from any page |
+| **ALGORITHM** | **CHANCE**, from any page: the chance each note of the CLOUD and of MARKOV plays (0 to 100 %, 100 % at power-on, not saved). Lower: they thin out, at random; 0: silence. Your recording and settings stay as they are. The CLOUD and SEQ pages show it while it is under 100 %. |
 | **PRESETS** | The sounds: 8 factory, 8 USER |
+
+The **sound line** under the title, on every page: the sound's name, **HOLD** or **STORM** while they are on (in the
+name's place when both do not fit), a dot for each voice in use (lit while it sounds) and the output level.
 
 ## HOME: the wave
 
@@ -99,16 +104,16 @@ The walk is set so it goes at the same pace on every note: a high note is not wi
 
 ## EDIT: the dice
 
-<p align="center"><img src="screenshots/edit.png" width="320" alt="EDIT page: a histogram of the CAUCHY distribution, a tall spike in the middle and two at the edges; a small low-pass curve labelled TONE; DICE CAUCHY, TONE 2.3 KHZ, VOICES POLY 6, GLIDE 14 MS"></p>
+<p align="center"><img src="screenshots/edit.png" width="320" alt="EDIT page: a histogram of the CAUCHY distribution, a tall spike in the middle and two at the edges; a small low-pass curve labelled TONE; DICE CAUCHY, TONE 2.3 KHZ, VOICES 6, GLIDE 14 MS"></p>
 
 The picture shows the DICE: how often each size of step comes up (small steps in the middle, big ones at the edges),
 and the TONE's cutoff.
 
 | Knob | | |
 | --- | --- | --- |
-| 1 | **DICE** | The distribution every step is thrown with (also on **ALGORITHM**, from any page). **UNIFORM**: every size as likely. **GAUSS**: mostly small, rarely large, the natural one. **CAUCHY**: mostly small, and now and then a huge leap (sudden cracks). **LOGISTIC**: like GAUSS with heavier edges. **ARCSINE**: mostly to the extremes (hard, bright, jumpy). **EXPONENTIAL**: mostly tiny, sometimes far. |
+| 1 | **DICE** | The distribution every step is thrown with; each keeps its own character, so each sounds different at the same WILD. **UNIFORM**: every size as likely, rough. **GAUSS**: mostly middling, the natural one. **CAUCHY**: almost always tiny, the calmest of all, and now and then a leap twice as far as any other dice throws (sudden cracks). **LOGISTIC**: between GAUSS and CAUCHY. **ARCSINE**: nearly always to the extremes, the roughest and brightest. **EXPONENTIAL**: mostly tiny with a short tail, the gentlest. |
 | 2 | **TONE** | A low-pass on all the voices, 147 Hz to 12.5 kHz, **OPEN** at 100. Tames the fizz of a wild wave. |
-| 3 | **VOICES** | **POLY 6** (six voices, each with its own walk) or **MONO** (one, the newest key on top). |
+| 3 | **VOICES** | How many voices play at once: **MONO** (one, the newest key on top, with GLIDE), **2** to **6** (each with its own walk; past that many notes, the oldest gives way). The sound line shows a dot for each voice in use. |
 | 4 | **GLIDE** | MONO only: how long a note takes to slide to the next. |
 
 ## ENV
