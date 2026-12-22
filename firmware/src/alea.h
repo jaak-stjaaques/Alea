@@ -48,7 +48,13 @@ static inline int32_t sinq(uint32_t ph)         /* 2^32 a cycle -> -32767..32767
 }
 static inline int32_t clampi(int32_t v, int32_t lo, int32_t hi) { return v < lo ? lo : v > hi ? hi : v; }
 static inline int32_t mul15(int32_t a, int32_t b) { return (int32_t)(((int64_t)a * b) >> 15); }
-static uint32_t rnd_next(uint32_t *s) { *s = *s * 1664525u + 1013904223u; return *s >> 16; }   /* 0..65535 */
+static uint32_t rnd_next(uint32_t *s)          /* 0..65535: xorshift (one throw tells nothing of the next) */
+{
+    uint32_t x = *s ? *s : 0x9E3779B9u;
+    x ^= x << 13; x ^= x >> 17; x ^= x << 5;
+    *s = x;
+    return x >> 16;
+}
 static uint32_t isqrt_u32(uint32_t v)
 {
     uint32_t r = 0, b = 1u << 30;
@@ -87,10 +93,9 @@ static int32_t lpk_at(int32_t p)                /* a cutoff (Q8 pitch) -> a one-
 /* ============================================================================ the main loop's settings (published) */
 enum { DI_UNIFORM, DI_GAUSS, DI_CAUCHY, DI_LOGISTIC, DI_ARCSINE, DI_EXPO, DICES };
 static const char *const dice_names[DICES] = {"UNIFORM", "GAUSS", "CAUCHY", "LOGISTIC", "ARCSINE", "EXPONENTIAL"};
-static inline int32_t throw_dice(uint32_t dice, uint32_t *r)   /* (CAUCHY's rare leaps go twice as far as the others' most) */
+static inline int32_t throw_dice(uint32_t dice, uint32_t *r)
 {
-    int32_t v = dist_q15[(dice % DICES) * 256u + (rnd_next(r) >> 8)];
-    return dice == DI_CAUCHY ? v * 2 : v;
+    return dist_q15[(dice % DICES) * 256u + (rnd_next(r) >> 8)];
 }
 
 enum { LT_WILD, LT_WALLS, LT_PITCH, LT_TONE, LFO_TARGETS };
@@ -168,7 +173,7 @@ static void note_send(uint8_t on, uint8_t note, int32_t pitch, int32_t vel)   /*
 typedef struct {
     uint32_t ph, inc;                           /* the cycle: its phase, its step this block */
     uint32_t n;                                 /* its points this cycle */
-    int32_t off[NPT], vel[NPT];                 /* each point: how far from home (Q15), how fast it is moving */
+    int32_t off[NPT], tgt[NPT];                 /* each point: how far from home (Q15), and where it is heading */
     int32_t lw[NPT], lwv[NPT];                  /* each point's length (log2, Q12) and how fast that moves */
     int32_t y[NPT];                             /* this cycle's heights (Q15) */
     uint32_t at[NPT + 1u];                      /* this cycle's points' places (phase) */
@@ -181,6 +186,9 @@ typedef struct {
     uint32_t rnd, age;
     uint8_t gate, held, note, stage;
     uint8_t every, ct;                          /* the walk every EVERY cycles (high notes: about as often as C4's) */
+    int32_t norm;                               /* its level's correction (Q15: 32768 = none) */
+    uint8_t steps;                              /* flat steps between the points, not straight lines (ARCSINE, LOGISTIC) */
+    uint8_t nc;                                 /* (walks counted: the level every fourth) */
 } voice_t;
 static voice_t vo[NVOI];
 static uint32_t age_ctr;
@@ -204,28 +212,54 @@ static void voice_cycle(voice_t *v, int32_t gain_q15)
 {
     uint32_t n = w_np < 3u ? 3u : w_np > NPT ? NPT : w_np;
     if (n != v->n) {                            /* (more points: the new ones start at home) */
-        for (uint32_t i = v->n; i < n; i++) { v->off[i] = v->vel[i] = v->lw[i] = v->lwv[i] = 0; }
+        for (uint32_t i = v->n; i < n; i++) { v->off[i] = v->tgt[i] = v->lw[i] = v->lwv[i] = 0; }
         v->n = n;
     }
     int32_t wild = mul15(w_wild, gain_q15), walls = w_walls, sway = mul15(w_sway, gain_q15);
     uint32_t d = w_dice;
-    /* the heights: a walk of the speed (it drifts, then turns), and a walk of the place on it; the walls mirror */
-    /* (most of a step is the throw itself, so the dice's own shape is heard: CAUCHY's rare leaps, ARCSINE's extremes;
-     * a small drift underneath keeps the wave moving between throws) */
-    int32_t vmax = wild >> 4;
+    /* the heights. Each point has a destination, thrown with the DICE and scaled to its WALLS, and glides toward it;
+     * now and then (WILD: how often) a new one is thrown. So the dice decide where the points spend their time, and the
+     * wave's whole shape follows them: ARCSINE keeps them at the walls (a hard, square-ish buzz), GAUSS near the sine
+     * (soft), CAUCHY almost on it with a rare flight to a wall (a pure tone that cracks), UNIFORM anywhere (hiss).
+     * WILD also sets how fast they glide: slow, the shape morphs; fast, it is new every cycle. Low notes have longer
+     * cycles, so their chances a cycle are scaled up (gain squared), and every key moves at the same pace. */
+    int32_t k = clampi(mul15(mul15(wild, gain_q15), gain_q15), 0, 32767);   /* (gain squared: a chance a cycle, so its
+                                                 * pace a second is the same on every key) */
+    /* how each dice moves its points, so each sounds its own: UNIFORM snaps anywhere (hiss); GAUSS glides near the sine
+     * (breath); CAUCHY sits still and snaps on its rare leaps (cracks); LOGISTIC snaps close by (grit); ARCSINE snaps to
+     * the walls (buzz); EXPONENTIAL glides slowly, barely off the sine (shimmer) */
+    uint8_t snap = d == DI_UNIFORM || d == DI_ARCSINE || d == DI_CAUCHY || d == DI_LOGISTIC;
+    v->steps = k && (d == DI_ARCSINE || d == DI_LOGISTIC);
+    int32_t gk = d == DI_EXPO ? k >> 2 : k;
+    /* and how often each throws: UNIFORM more (a dense hiss), LOGISTIC far less (it holds, jumps, holds: a stutter) */
+    int32_t kr = d == DI_UNIFORM ? clampi(k + (k >> 1), 0, 32767) : d == DI_LOGISTIC ? k / 5 : k;
+    /* the sine the points live round shrinks as the WALLS widen: at 40 % the dice and the sine share the sound, at 100 %
+     * it is nearly all dice (for the dice that spread the points out) */
+    int32_t floor_k = d == DI_GAUSS ? 16384 : d == DI_CAUCHY || d == DI_EXPO ? 27000 : 4767;   /* (the dice that stay
+                                                 * near the sine keep it: CAUCHY's cracks and EXPONENTIAL's shimmer
+                                                 * are on a tone) */
+    int32_t hk = clampi(32767 - mul15(walls, 30000), floor_k, 32767);
     for (uint32_t i = 0; i < n; i++) {
-        int32_t vv = v->vel[i] + mul15((int32_t)rnd_next(&v->rnd) - 32768, wild >> 5);
-        if (vv > vmax) vv = 2 * vmax - vv;
-        if (vv < -vmax) vv = -2 * vmax - vv;
-        v->vel[i] = clampi(vv, -vmax, vmax);
-        int32_t o = v->off[i] + v->vel[i] + mul15(throw_dice(d, &v->rnd), wild >> 1);
-        o -= o >> 9;                            /* (a faint pull home: WILD back at 0, the wave settles into its sine) */
-        for (uint32_t k = 0; k < 3u && (o > walls || o < -walls); k++) {   /* (the mirrors) */
-            if (o > walls) { o = 2 * walls - o; v->vel[i] = -v->vel[i]; }
-            if (o < -walls) { o = -2 * walls - o; v->vel[i] = -v->vel[i]; }
-        }
+        if (k && (int32_t)(rnd_next(&v->rnd) >> 1) < kr) v->tgt[i] = mul15(throw_dice(d, &v->rnd), walls);
+        if (!k) v->tgt[i] = 0;
+        int32_t o = v->off[i];
+        if (!k) o -= o >> 9;                    /* (WILD at 0: the wave settles back into its sine) */
+        else if (d == DI_CAUCHY) { if (v->tgt[i] != o) o = v->tgt[i]; o -= o >> 2; v->tgt[i] = o; }   /* (a crack: out
+                                                 * at once, back within a few cycles) */
+        else if (snap) o = v->tgt[i];
+        else o += mul15(v->tgt[i] - o, gk);
         v->off[i] = clampi(o, -walls, walls);
-        v->y[i] = clampi(home_of(i, n) + v->off[i], -32767, 32767);
+        v->y[i] = clampi(mul15(home_of(i, n), k ? hk : 32767) + v->off[i], -32767, 32767);
+    }
+    /* the level: each voice keeps its loudness whatever the dice and the walls do (the points' average size against a
+     * sine's: up to twice as loud, or half). Every fourth walk is enough: it follows slowly */
+    if (!(++v->nc & 3u)) {
+        uint32_t sum = 0;
+        for (uint32_t i = 0; i < n; i++) sum += (uint32_t)(v->y[i] < 0 ? -v->y[i] : v->y[i]);
+        uint32_t avg = sum / n;
+        int32_t t = avg ? (int32_t)(16552u * 32768u / avg) : 65536;   /* (16552: a sine of 26000's average) */
+        t = clampi(t, 16384, 65536);
+        v->norm += (t - v->norm) >> 2;
     }
     /* the lengths: the same, in log2 (Q12), within +-1.5 octaves at SWAY 100 */
     int32_t lmax = (int32_t)(((int64_t)sway * 6144) >> 15), lvmax = sway >> 3;
@@ -268,10 +302,12 @@ static void voice_cycle(voice_t *v, int32_t gain_q15)
     }
 }
 
-static inline int32_t voice_sample(voice_t *v)   /* one sample: the straight line between this segment's points */
+static inline int32_t voice_sample(voice_t *v)   /* one sample: the straight line between this segment's points (or, for
+                                                 * ARCSINE and LOGISTIC, a flat step: a hard, bright edge) */
 {
     uint32_t ph = v->ph;
     while (v->seg + 1u < v->n && ph >= v->at[v->seg + 1u]) v->seg++;
+    if (v->steps) return v->y[v->seg];
     uint32_t s = v->seg, t = ((ph - v->at[s]) >> 16) * v->rcp[s] >> 16;   /* (Q16 along it) */
     int32_t a = v->y[s], b = v->y[s + 1u < v->n ? s + 1u : 0u];
     return a + (((b - a) * (int32_t)((t > 65535u ? 65535u : t) >> 1)) >> 15);   /* (fits 32 bits: 65534 x 32767) */
@@ -291,10 +327,11 @@ static void voice_start(uint32_t i, uint8_t note, int32_t pitch, int32_t vel, ui
             v->ph = 0xFFFFFFF0u;
             v->n = 0;
             for (uint32_t k = 0; k < NPT; k++) {
-                v->off[k] = w_wild ? mul15(throw_dice(w_dice, &v->rnd), w_walls >> 1) : 0;
-                v->vel[k] = v->lw[k] = v->lwv[k] = 0;
+                v->off[k] = v->tgt[k] = w_wild ? mul15(throw_dice(w_dice, &v->rnd), w_walls) : 0;
+                v->lw[k] = v->lwv[k] = 0;
             }
             v->pw = v->pwv = 0;
+            v->norm = 32768;
             voice_cycle(v, Q15);
         }
     }
@@ -692,6 +729,7 @@ static void alea_block(int32_t *out, uint32_t frames)
             if (r > 1023u) r = 1023u;
             gain[i] = (int32_t)clampi((int32_t)isqrt_u32(r << 22), 4000, 98000);
             int32_t a = mul15(mul15(mul15(v->env, voice_lvl), vshare), v->vel_q15);
+            a = (int32_t)(((int64_t)a * (v->norm ? v->norm : 32768)) >> 15);   /* (once a block) */
             amp0[i] = v->amp;
             astep[i] = (a - v->amp) / (int32_t)SUB;
             v->amp = a;

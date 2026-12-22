@@ -21,9 +21,9 @@ with those odds.
 - **The wave**: **WILD** (how far each point steps), **WALLS** (the two mirrors each point bounces between, round its
   home on a sine), **POINTS** (3 to 12 a cycle: buzzy to complex), **SWAY** (the points step in time too; far up,
   the pitch itself wanders).
-- **The DICE** (on EDIT): the distribution every step is thrown with, as Xenakis threw them, each its own sound:
-  UNIFORM, GAUSS, CAUCHY (calm, with sudden leaps), LOGISTIC, ARCSINE (mostly the extremes: the roughest),
-  EXPONENTIAL (the gentlest).
+- **The DICE** (on EDIT): where the points go is thrown with one of six distributions, as Xenakis threw them, and each
+  is its own instrument: UNIFORM hisses, GAUSS breathes, CAUCHY cracks, LOGISTIC stutters, ARCSINE buzzes,
+  EXPONENTIAL shimmers.
 - **CHANCE** (the ALGORITHM encoder): the chance each note of the CLOUD and of MARKOV plays, 100 % at power-on. Turn it
   down to thin them out, back up to bring everything back.
 - **SEL**: tap for **HOLD** (the notes go on), hold for **STORM** (everything wild while you hold it, and back).
@@ -41,7 +41,7 @@ with those odds.
 
 [Read the operator manual](docs/OPERATOR-MANUAL.md) · [Credits and licenses](LICENSING.md) · [Changelog](CHANGELOG.md)
 
-**Version 0.0.2** builds as `alea_0.0.2.fwsc` (on the `build` branch; a tagged release: `alea-0.0.2.fwsc`). The
+**Version 0.0.3** builds as `alea_0.0.3.fwsc` (on the `build` branch; a tagged release: `alea-0.0.3.fwsc`). The
 host tests and the sound check pass.
 
 ## Build

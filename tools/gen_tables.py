@@ -63,7 +63,7 @@ dists = [
     lambda u: math.sin(math.pi * (u - 0.5)),                    # ARCSINE
     lambda u: math.log(2 * u) if u < 0.5 else -math.log(2 * (1 - u)),   # EXPONENTIAL (both ways: Laplace)
 ]
-SCALE = [1.0, 0.30, 0.012, 0.11, 1.0, 0.07]                    # (each its own: not one common spread)
+SCALE = [1.0, 0.30, 0.02, 0.25, 1.0, 0.10]                    # (each its own: not one common spread)
 vals = []
 for f, k in zip(dists, SCALE):
     us = [(i + 0.5) / 256 for i in range(256)]

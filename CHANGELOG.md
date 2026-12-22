@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.0.3
+
+- **The DICE are six instruments now.** Each point has a destination thrown with the dice, as far as its WALLS allow,
+  and WILD says how often and how fast: the dice decide where the points spend their time, not only how they step.
+  UNIFORM hisses (anywhere, jumping), GAUSS breathes (near the sine, gliding), CAUCHY cracks (on the sine, a point
+  flying out and falling back), LOGISTIC stutters (holds, jumps; flat steps between the points), ARCSINE buzzes (at the
+  walls, flat steps), EXPONENTIAL shimmers (barely off the sine, gliding slowly). ARCSINE and LOGISTIC are about three
+  times as bright as the smooth ones; UNIFORM and ARCSINE change about ten times as much as GAUSS.
+- The wider the WALLS, the more the sine fades and the dice take over.
+- Each voice keeps its loudness, whatever the dice and the walls do.
+- A better random number generator: one throw no longer leaned on the one before (that held ARCSINE near the middle).
+- The walk goes at the same pace on every key (low notes moved too slowly).
+- HOME draws the flat steps of ARCSINE and LOGISTIC.
+- The sound check: each DICE's brightness, restlessness and loudness.
+
 ## 0.0.2
 
 - **The DICE sound different now.** Each distribution keeps its own shape (they were all scaled alike), and most of

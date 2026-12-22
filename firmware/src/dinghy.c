@@ -653,7 +653,12 @@ static void draw_home_pic(void)
     py[n] = py[0];
     cv_rect(x0, mid, W, 1, C_RULE);
     uint16_t c = live ? C_DICE : C_DICE_DIM;
-    for (uint32_t i = 0; i < n; i++) cv_line(px[i], clampi(py[i], 0, PIC_H - 1), px[i + 1], clampi(py[i + 1], 0, PIC_H - 1), c);
+    uint8_t steps = pat.v[PR_WILD] && (pat.v[PR_DICE] == DI_ARCSINE || pat.v[PR_DICE] == DI_LOGISTIC);   /* (flat steps) */
+    for (uint32_t i = 0; i < n; i++) {
+        int32_t y0 = clampi(py[i], 0, PIC_H - 1), y1 = clampi(py[i + 1], 0, PIC_H - 1);
+        if (steps) { cv_line(px[i], y0, px[i + 1], y0, c); cv_line(px[i + 1], y0, px[i + 1], y1, c); }
+        else cv_line(px[i], y0, px[i + 1], y1, c);
+    }
     for (uint32_t i = 0; i < n; i++) cv_disc(px[i], clampi(py[i], 1, PIC_H - 2), 1, live ? C_INK : C_INK_DIM);
     /* the note, big; the dice under it */
     int32_t tx = x0 + W + 8;
