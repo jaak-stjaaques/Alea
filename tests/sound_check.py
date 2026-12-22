@@ -195,28 +195,37 @@ def steady():
         lines += [f"1000 keys {key}", "3000 keys 0"]
         a = run(f"steady{name}", lines, 3500)
         # (how far the wave strays from its still self: the RMS of the difference from one cycle to the next)
-        r.append(cyc(seg(a, 1.5, 2.9), midi))
+        s = seg(a, 1.5, 2.9)                    # (the change over the same time on every key: one cycle of C2)
+        per = FS / (440 * 2 ** ((midi - 69) / 12))
+        lag = int(round(round(FS / 65.41 / per) * per))
+        r.append(rms([s[i] - s[i - lag] for i in range(lag, len(s))]) / (rms(s) + 1e-9))
     lo, hi = min(r), max(r)
-    check(hi / lo < 4, f"WILD 100 about as wild on C2, C4, C6: cycle-to-cycle change {r[0]:.2f}, {r[1]:.2f}, {r[2]:.2f}")
+    check(hi / lo < 2, f"WILD 100 about as wild on C2, C4, C6: change in 15 ms {r[0]:.2f}, {r[1]:.2f}, {r[2]:.2f}")
 
 
 def dice():
     print("DICE")
-    med, leap = [], []
     names = ["UNIFORM", "GAUSS", "CAUCHY", "LOGISTIC", "ARCSINE", "EXPONENTIAL"]
+    bright, change, level, leap = [], [], [], []
+    per = int(round(FS / 261.63))
     for d in range(6):
-        lines = STILL + [f"600 enc {K1} 60", "650 btn 6", f"660 enc {K1} -9", f"670 enc {K1} {d}", "680 btn 8",
+        lines = STILL + [f"600 enc {K1} 30", "650 btn 6", f"660 enc {K1} -9", f"670 enc {K1} {d}", "680 btn 8",
                          f"1000 keys {C4}", "4000 keys 0"]
         a = run(f"dice{d}", lines, 4500)
         s = seg(a, 1.5, 3.9)
-        per = int(round(FS / 261.63))
+        bright.append(rough(s, 60))             # (how steep the wave is against a sine: its brightness)
+        change.append(cyc(s, 60))
+        level.append(rms(s))
         ch = sorted(rms([s[i] - s[i - per] for i in range(k, k + per)]) for k in range(per, len(s) - per, per))
-        med.append(ch[len(ch) // 2])
-        leap.append(ch[int(len(ch) * 0.99)] / (med[-1] + 1))
+        leap.append(ch[int(len(ch) * 0.98)] / (ch[len(ch) // 2] + 1))
         peak = max(abs(v) for v in a)
-        check(peak <= 17500, f"{names[d]:11s}: change a cycle {med[-1]:4.0f}, its biggest x{leap[-1]:.1f} that, PEAK {peak}")
-    check(med[4] > 2.5 * med[5], f"ARCSINE rougher than EXPONENTIAL: {med[4]:.0f} against {med[5]:.0f}")
-    check(leap[2] > 1.8 * leap[1] and med[2] < med[1], f"CAUCHY calmer than GAUSS ({med[2]:.0f} / {med[1]:.0f}), with leaps (x{leap[2]:.1f} / x{leap[1]:.1f})")
+        check(peak <= 17500, f"{names[d]:11s}: steep x{bright[-1]:4.1f} a sine, change a cycle {change[-1]:.2f}, "
+                             f"its jumps x{leap[-1]:4.1f}, RMS {level[-1]:4.0f}, PEAK {peak}")
+    smooth = max(bright[1], bright[2], bright[5])
+    check(min(bright[3], bright[4]) > 2 * smooth, f"ARCSINE and LOGISTIC (flat steps) over twice as bright as the smooth ones")
+    check(change[0] > 5 * change[1] and change[4] > 5 * change[1], f"UNIFORM and ARCSINE restless, GAUSS gentle: {change[0]:.2f}, {change[4]:.2f} / {change[1]:.2f}")
+    check(change[5] <= min(change) + 0.005 and leap[2] > 2 * leap[5], f"EXPONENTIAL the stillest; CAUCHY cracks (jumps x{leap[2]:.1f} against x{leap[5]:.1f})")
+    check(max(level) / min(level) < 1.5, f"all as loud: RMS {min(level):.0f} .. {max(level):.0f}")
 
 
 def goertzel(x, f):
@@ -240,11 +249,11 @@ def voices():
 def chance():
     print("CHANCE")
     base = STILL + PERC + ["700 btn 10", "750 btn 10"]
-    full = run("chance100", base + [f"1000 keys {C4}", "9000 keys 0"], 9500)
-    half = run("chance50", base + [f"800 enc {E_ALG} -10", f"1000 keys {C4}", "9000 keys 0"], 9500)
-    none = run("chance0", base + [f"800 enc {E_ALG} -20", f"1000 keys {C4}", "9000 keys 0"], 9500)
-    n1, n2 = len(onsets(full, 1.0, 9.0)), len(onsets(half, 1.0, 9.0))
-    q = rms(seg(none, 1.0, 9.0))
+    full = run("chance100", base + [f"800 enc {K1} 15", f"1000 keys {C4}", "21000 keys 0"], 21500)
+    half = run("chance50", base + [f"800 enc {K1} 15", f"820 enc {E_ALG} -10", f"1000 keys {C4}", "21000 keys 0"], 21500)
+    none = run("chance0", base + [f"800 enc {K1} 15", f"820 enc {E_ALG} -20", f"1000 keys {C4}", "21000 keys 0"], 21500)
+    n1, n2 = len(onsets(full, 1.0, 21.0)), len(onsets(half, 1.0, 21.0))
+    q = rms(seg(none, 1.0, 21.0))
     check(0.3 < n2 / max(1, n1) < 0.75 and q < 5, f"CHANCE 50: {n2} notes where 100 played {n1}; CHANCE 0: silent (RMS {q:.1f})")
 
 

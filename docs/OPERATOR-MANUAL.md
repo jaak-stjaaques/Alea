@@ -9,14 +9,14 @@ fixed wave and filter it. ALEA throws dice instead.
 
 **One cycle of the wave is a handful of points joined by straight lines.** Every time the wave goes round, each point
 takes a **random step**: up or down, earlier or later. Each point lives near a home on a sine wave, between **two
-walls** it bounces off.
+walls** it may not pass.
 
-- Steps of nothing (**WILD** at 0): the points stand still and you hear a pure tone.
-- Small steps: the tone shimmers and breathes, never quite the same twice.
-- Big steps: it growls, chirps, crackles and screams.
+- **WILD** at 0: the points stand still and you hear a pure tone.
+- A little: the tone shimmers and breathes, never quite the same twice.
+- A lot: it growls, chirps, crackles and screams.
 
-The steps are thrown with one of six **DICE** (on EDIT), the probability distributions Xenakis used: some throw
-evenly, some mostly to the extremes, some mostly small with a rare huge leap. Each sounds different.
+Where the points go is thrown with one of six **DICE** (on EDIT), the probability distributions Xenakis used, and
+each sounds like a different instrument: a hiss, a breath, a pure tone that cracks, a stutter, a buzz, a shimmer.
 
 The same idea runs through the rest of ALEA:
 
@@ -51,8 +51,8 @@ goes wild while you hold it, and settles again when you let go).
 2. Turn knob 1 (**WILD**) down to **STILL**: the points stop, the tone goes pure. Now turn it up slowly: the tone
    starts to breathe, then grain, then growl.
 3. Turn knob 2 (**WALLS**) up: the points may wander further, and the sound gets bigger and rougher.
-4. On **EDIT**, turn knob 1 (the **DICE**): CAUCHY is calm with sudden leaps, ARCSINE throws mostly to the walls
-   (rough and bright), EXPONENTIAL is the gentlest.
+4. On **EDIT**, turn knob 1 (the **DICE**) and listen: UNIFORM hisses, GAUSS breathes, CAUCHY cracks, LOGISTIC
+   stutters, ARCSINE buzzes, EXPONENTIAL shimmers.
 5. **Hold SEL** for a moment: a STORM. Let go: it calms down.
 6. Press **ARP** twice (to its page, then on): hold two keys. The CLOUD rains notes round them.
 7. Press **REC**, play a little phrase on the keys one note at a time (SEL: a rest), press REC again, then **PLAY**.
@@ -95,8 +95,8 @@ walls each point bounces between. It moves as the points walk. Beside it: the no
 
 | Knob | | |
 | --- | --- | --- |
-| 1 | **WILD** | How far each point steps every cycle. **STILL** (0): the points stand on their sine, a pure tone. The first half of the knob is the gentle part (shimmer, breath); the top is noise. |
-| 2 | **WALLS** | How far from its home on the sine a point may wander before it bounces back. Narrow: the tone stays near a sine whatever WILD does. Wide (100): a point may go anywhere. |
+| 1 | **WILD** | How often the points get new destinations, and how fast they move to them. **STILL** (0): the points stand on their sine, a pure tone. The first half of the knob is the gentle part; the top is noise. |
+| 2 | **WALLS** | How far from its home on the sine a point may go. Narrow: the tone stays near a sine whatever WILD does. The wider the walls, the more the sine itself fades and the dice take over; at 100 it is nearly all dice. |
 | 3 | **POINTS** | How many points make one cycle: 3 to 12. Few: simple and buzzy. Many: more detail, more complex timbres. |
 | 4 | **SWAY** | The points also step in time: some segments get longer, others shorter. **EVEN** (0): evenly spaced. A little: the timbre moves. Past about 40 %: the pitch itself starts to wander, up to four semitones away at 100. |
 
@@ -111,7 +111,7 @@ and the TONE's cutoff.
 
 | Knob | | |
 | --- | --- | --- |
-| 1 | **DICE** | The distribution every step is thrown with; each keeps its own character, so each sounds different at the same WILD. **UNIFORM**: every size as likely, rough. **GAUSS**: mostly middling, the natural one. **CAUCHY**: almost always tiny, the calmest of all, and now and then a leap twice as far as any other dice throws (sudden cracks). **LOGISTIC**: between GAUSS and CAUCHY. **ARCSINE**: nearly always to the extremes, the roughest and brightest. **EXPONENTIAL**: mostly tiny with a short tail, the gentlest. |
+| 1 | **DICE** | Where the points go, and how they get there. Each point has a destination, thrown with the dice and as far as its WALLS allow; WILD says how often a new one is thrown and how fast the points move. Each dice is its own instrument: **UNIFORM**: anywhere, jumping at once: a restless **hiss**. **GAUSS**: mostly near the sine, gliding: a soft **breath**. **CAUCHY**: almost always on the sine, then a point flies out and falls back: a pure tone with **cracks**. **LOGISTIC**: holds, then jumps, then holds, with flat steps between the points: a bright, stepped **stutter**. **ARCSINE**: nearly always at the walls, flat steps, jumping: a hard, bright **buzz**. **EXPONENTIAL**: barely off the sine, gliding slowly: a gentle **shimmer**. Each voice keeps its loudness, so the dice change the sound, not the volume. |
 | 2 | **TONE** | A low-pass on all the voices, 147 Hz to 12.5 kHz, **OPEN** at 100. Tames the fizz of a wild wave. |
 | 3 | **VOICES** | How many voices play at once: **MONO** (one, the newest key on top, with GLIDE), **2** to **6** (each with its own walk; past that many notes, the oldest gives way). The sound line shows a dot for each voice in use. |
 | 4 | **GLIDE** | MONO only: how long a note takes to slide to the next. |
