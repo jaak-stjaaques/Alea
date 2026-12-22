@@ -205,31 +205,26 @@ def steady():
 
 def dice():
     print("DICE")
-    import numpy as np
     names = ["UNIFORM", "GAUSS", "CAUCHY", "LOGISTIC", "ARCSINE", "EXPONENTIAL"]
-    bright, change, level, flux = [], [], [], []
+    bright, change, level, leap = [], [], [], []
+    per = int(round(FS / 261.63))
     for d in range(6):
         lines = STILL + [f"600 enc {K1} 30", "650 btn 6", f"660 enc {K1} -9", f"670 enc {K1} {d}", "680 btn 8",
                          f"1000 keys {C4}", "4000 keys 0"]
         a = run(f"dice{d}", lines, 4500)
         s = seg(a, 1.5, 3.9)
-        x = np.array(s, float)
-        S = np.zeros(2049)
-        for i in range(0, len(x) - 4096, 2048):
-            S += np.abs(np.fft.rfft(x[i:i + 4096] * np.hanning(4096))) ** 2
-        f = np.fft.rfftfreq(4096, 1 / FS)
-        bright.append(float((S * f).sum() / S.sum()))
+        bright.append(rough(s, 60))             # (how steep the wave is against a sine: its brightness)
         change.append(cyc(s, 60))
         level.append(rms(s))
-        fr = [np.log10(np.abs(np.fft.rfft(x[i:i + 1024] * np.hanning(1024)))[:300] + 10) for i in range(0, len(x) - 1024, 1024)]
-        flux.append(20 * float(np.median([np.mean(np.abs(fr[i] - fr[i - 1])) for i in range(1, len(fr))])))
+        ch = sorted(rms([s[i] - s[i - per] for i in range(k, k + per)]) for k in range(per, len(s) - per, per))
+        leap.append(ch[int(len(ch) * 0.98)] / (ch[len(ch) // 2] + 1))
         peak = max(abs(v) for v in a)
-        check(peak <= 17500, f"{names[d]:11s}: brightness {bright[-1]:4.0f} Hz, change a cycle {change[-1]:.2f}, "
-                             f"slice to slice {flux[-1]:4.1f} dB, RMS {level[-1]:4.0f}, PEAK {peak}")
+        check(peak <= 17500, f"{names[d]:11s}: steep x{bright[-1]:4.1f} a sine, change a cycle {change[-1]:.2f}, "
+                             f"its jumps x{leap[-1]:4.1f}, RMS {level[-1]:4.0f}, PEAK {peak}")
     smooth = max(bright[1], bright[2], bright[5])
     check(min(bright[3], bright[4]) > 2 * smooth, f"ARCSINE and LOGISTIC (flat steps) over twice as bright as the smooth ones")
     check(change[0] > 5 * change[1] and change[4] > 5 * change[1], f"UNIFORM and ARCSINE restless, GAUSS gentle: {change[0]:.2f}, {change[4]:.2f} / {change[1]:.2f}")
-    check(change[5] <= min(change) + 0.005 and flux[2] > 1.8 * flux[5], f"EXPONENTIAL the stillest; CAUCHY's cracks ({flux[2]:.1f} dB) against it ({flux[5]:.1f} dB)")
+    check(change[5] <= min(change) + 0.005 and leap[2] > 2 * leap[5], f"EXPONENTIAL the stillest; CAUCHY cracks (jumps x{leap[2]:.1f} against x{leap[5]:.1f})")
     check(max(level) / min(level) < 1.5, f"all as loud: RMS {min(level):.0f} .. {max(level):.0f}")
 
 
