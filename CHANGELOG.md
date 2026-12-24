@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.4
+
+- **REC overdubs while the tracks loop.** With PLAY running, REC no longer wipes the steps it passes: the track goes on
+  playing, each note you play is added at the nearest step and only that step changes, and REC stays on as long as
+  you like. **Hold SEL** while recording to erase the steps the playhead passes.
+- The sound check: overdubbing (a note added into a rest, the phrase kept) and erasing with SEL.
+
 ## 0.0.3
 
 - **The DICE are six instruments now.** Each point has a destination thrown with the dice, as far as its WALLS allow,

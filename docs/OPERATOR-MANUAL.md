@@ -71,7 +71,7 @@ goes wild while you hold it, and settles again when you let go).
 | **ARP** | The CLOUD: DENSITY, SPREAD, GRAVITY, GRID. ARP again: on / off. **Hold ARP: LATCH**. |
 | **SEQ** | MARKOV, three tracks: FAITH, SIEVE, STEPS, RATE of the track SELECT picks. **Hold SEQ: clear that track**. |
 | **GLO** | KEY, SCALE, TEMPO, PURE. GLO again: CONCERT, MIDI CH, SYNC. On GLO, the keys choose the KEY. |
-| **SEL** | **Tap: HOLD**. The notes you play go on sounding after you let go of the keys. Tap again: they end. The SEL light glows while HOLD is on. **Hold it: STORM**: WILD, WALLS and SWAY swell up while you hold, and come back when you let go. While recording note by note: a rest. |
+| **SEL** | **Tap: HOLD**. The notes you play go on sounding after you let go of the keys. Tap again: they end. The SEL light glows while HOLD is on. **Hold it: STORM**: WILD, WALLS and SWAY swell up while you hold, and come back when you let go. While recording note by note: a rest. While overdubbing (REC with PLAY running), **hold it: erase** the steps the playhead passes. |
 | **OCT− / OCT+** | The keyboard's octave (−2 .. +2). |
 | **PLAY** | Starts and stops MARKOV's three tracks. |
 | **REC** | Records into the chosen track (see SEQ). **Hold REC: clear all three tracks**. |
@@ -181,8 +181,10 @@ Three tracks, each with its own **length** and **rate**, so they drift against e
 
 - **PLAY stopped**: the track starts afresh. Play notes one at a time; **SEL** puts in a rest. REC again: done. The
   track is as long as what you played.
-- **PLAY running**: REC plays over the track as it goes round: every step it passes is cleared, and what you play goes
-  in. REC again: done.
+- **PLAY running**: **overdub**. The track goes on looping, and you hear it all the while. Each note you play is added
+  at the step where you play it (the nearest step, so a note a little early is not put a step too soon), and only that
+  step changes; everything else stays. Take your time: go round as often as you like, REC again when you are done.
+  **Hold SEL** while recording to erase: the steps the playhead passes are cleared for as long as you hold it.
 - With the **CLOUD on**, what the cloud throws is recorded instead of the keys. So a random cloud becomes a phrase,
   and MARKOV learns its habits.
 

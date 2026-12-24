@@ -459,8 +459,13 @@ static const char *const rate_names[] = {"1 BAR", "1/2", "1/2 T", "1/4", "1/4 T"
 static volatile int32_t trk_step_pub[NTRK] = {-1, -1, -1};
 static uint32_t trk_last[NTRK] = {~0u, ~0u, ~0u}, trk_gate[NTRK], trk_rnd = 0x51ED27u;
 static uint8_t trk_on[NTRK], trk_prev[NTRK];
-static volatile uint32_t rec_live, rec_track;   /* (the main loop) REC with PLAY running: the steps passed are cleared,
-                                                 * the notes played go in */
+static volatile uint32_t rec_live, rec_track;   /* (the main loop) REC with PLAY running: overdub. The track goes on
+                                                 * playing; each note played goes into the nearest step, nothing else
+                                                 * changes; rec_erase (SEL held): the steps passed are cleared */
+static volatile uint32_t rec_erase;
+static volatile uint32_t trk_frac_pub[NTRK];     /* how far into its step each track is (0..255) */
+static int32_t trk_skip[NTRK] = {-1, -1, -1};    /* a step just recorded ahead of the playhead: not played again on
+                                                 * arrival (it was heard as it was played) */
 static volatile uint32_t rec_step;              /* REC with PLAY stopped: notes go one after another */
 #define TRK_NOTE(t) ((uint8_t)(125u + (t)))     /* (each track one voice of its own: a note number nothing else uses) */
 
@@ -470,8 +475,14 @@ static void rec_note(int32_t step)              /* a note played or thrown while
     track_t *t = &trk[rec_track % NTRK];
     uint8_t tk = step == REC_REST ? 0 : (uint8_t)clampi(step + 128, 1, 255);
     if (rec_live) {
-        int32_t s = trk_step_pub[rec_track % NTRK];
-        if (s >= 0 && s < TRK_MAX) { t->tok[s] = tk; if (t->n <= s) t->n = (uint8_t)(s + 1); }
+        uint32_t tn = rec_track % NTRK;
+        int32_t s = trk_step_pub[tn], len = t->len ? t->len : 1;
+        if (s < 0) return;
+        if (trk_frac_pub[tn] >= 128u) { s = (s + 1) % len; trk_skip[tn] = s; }   /* (nearer the next step: that one) */
+        if (s < TRK_MAX) {
+            t->tok[s] = tk;
+            if (t->n <= s) { for (int32_t i = t->n; i < s; i++) t->tok[i] = 0; t->n = (uint8_t)(s + 1); }
+        }
         return;
     }
     if (rec_step && t->n < TRK_MAX) { t->tok[t->n] = tk; t->n++; t->len = t->n; }
@@ -553,15 +564,22 @@ static void markov_block(uint32_t n)
             continue;
         }
         uint32_t per = arp_div[tr->rate % RATES], abs = clk_tick / per;
+        trk_frac_pub[t] = (clk_tick % per) * 256u / per;
         if (abs == trk_last[t]) continue;
         trk_last[t] = abs;
         uint32_t s = abs % len;
         trk_step_pub[t] = (int32_t)s;
         if (trk_on[t]) { key_off(TRK_NOTE(t)); trk_on[t] = 0; }
-        if (rec_live && rec_track == t) {       /* (recording over it: this step is cleared for what comes now) */
-            tr->tok[s] = 0;
-            if (tr->n <= s) tr->n = (uint8_t)(s + 1u);
+        if (rec_live && rec_track == t && rec_erase) {   /* (SEL held while recording: this step erased) */
+            if (s < tr->n) tr->tok[s] = 0;
             tr->played[s] = 0;
+            trk_prev[t] = 0;
+            continue;
+        }
+        if (trk_skip[t] == (int32_t)s) {         /* (just recorded, and heard: not again this time) */
+            trk_skip[t] = -1;
+            tr->played[s] = tr->tok[s];
+            trk_prev[t] = tr->tok[s];
             continue;
         }
         /* FAITH: the step as recorded, or what the recording's habits say follows the last note */
