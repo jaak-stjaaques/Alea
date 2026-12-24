@@ -366,7 +366,8 @@ static void track_clear(uint32_t t)
     for (uint32_t i = 0; i < TRK_MAX; i++) { trk[t].tok[i] = 0; trk[t].played[i] = 0; }
 }
 static void rec_set(uint8_t on)                 /* REC: with PLAY stopped, the track starts afresh, a note a step;
-                                                 * with PLAY running, the steps it passes are played over */
+                                                 * with PLAY running, overdub: it goes on looping, the notes played are
+                                                 * added, SEL held erases */
 {
     rec_on = on;
     rec_track = cur_trk;
@@ -1062,7 +1063,7 @@ static void draw_footer(uint8_t page)
     case P_LFO: ui_footer("LFO: ON / OFF", C_OFF); break;
     case P_ARP: ui_footer(pat.v[PR_ARP_LATCH] ? "HOLD ARP: LATCH OFF" : "ARP: ON/OFF  HOLD: LATCH", C_OFF); break;
     case P_SEQ:
-        if (rec_on) ui_footer(clk_run ? "REC: PLAYING OVER THE STEPS" : "REC: DONE   SEL: A REST", C_RED);
+        if (rec_on) ui_footer(clk_run ? (rec_erase ? "ERASING: LET GO OF SEL" : "REC: DONE  HOLD SEL: ERASE") : "REC: DONE   SEL: A REST", C_RED);
         else ui_footer(trk[cur_trk % NTRK].n ? "SELECT: TRACK  HOLD SEQ: CLEAR" : "SELECT: TRACK   REC: RECORD", C_OFF);
         break;
     default: ui_footer(glo_page2 ? "GLO: KEY AND SCALE" : "KEYS: THE KEY  GLO: PAGE 2", C_OFF); break;
@@ -1193,7 +1194,12 @@ static void app_main(void)
                 if (i == BTN_SEL) sel_stormed = 0;
             }
             /* SEL held: STORM, for as long as it is held */
-            if (i == BTN_SEL && (held_b & bit) && !(rec_on && !clk_run) && now - held_since[i] >= PUSH_MS) {
+            if (i == BTN_SEL && (held_b & bit) && rec_on && clk_run && now - held_since[i] >= PUSH_MS) {
+                if (!sel_stormed) say("ERASING THE STEPS IT PASSES");
+                sel_stormed = 2;                /* (2: erasing, not a STORM) */
+                rec_erase = 1;
+            }
+            else if (i == BTN_SEL && (held_b & bit) && !rec_on && now - held_since[i] >= PUSH_MS) {
                 if (!sel_stormed) say("STORM");
                 sel_stormed = 1;
                 storm_on = 1;
@@ -1210,6 +1216,7 @@ static void app_main(void)
                 if (i == BTN_REC) {
                     long_done |= bit;
                     rec_on = 0;
+                    rec_erase = 0;
                     for (uint32_t t = 0; t < NTRK; t++) track_clear(t);
                     say("ALL THREE TRACKS CLEARED");
                 }
@@ -1235,11 +1242,13 @@ static void app_main(void)
                     char *p = put_str(msg, rec_on ? "REC TRACK " : "RECORDED TRACK ");
                     *p++ = (char)('1' + cur_trk);
                     *p = 0;
-                    if (rec_on) put_str(p, clk_run ? ": PLAY OVER IT" : ": NOTE BY NOTE");
+                    if (rec_on) put_str(p, clk_run ? ": ADD NOTES" : ": NOTE BY NOTE");
+                    if (!rec_on) rec_erase = 0;
                     say(msg);
                 }
                 if (i == BTN_SEL) {
-                    if (sel_stormed) { storm_on = 0; sel_stormed = 0; say("THE STORM PASSES"); }
+                    if (sel_stormed == 2u) { rec_erase = 0; sel_stormed = 0; say("REC: ADDING NOTES"); }
+                    else if (sel_stormed) { storm_on = 0; sel_stormed = 0; say("THE STORM PASSES"); }
                     else if (rec_on && !clk_run) { rec_note(REC_REST); say("A REST"); }
                     else hold_set(!hold_on);
                 }
@@ -1374,7 +1383,7 @@ static void app_main(void)
         }
         uint32_t fs = (uint32_t)(uintptr_t)message ^ message_at * 31u ^ (uint32_t)page << 3 ^ (uint32_t)pat.v[PR_ARP_ON] << 9 ^
                       (uint32_t)rec_on << 10 ^ (uint32_t)glo_page2 << 13 ^ (uint32_t)hold_on << 14 ^
-                      (uint32_t)clk_run << 15 ^ (uint32_t)(trk[cur_trk % NTRK].n != 0) << 16 ^ (uint32_t)pat.v[PR_ARP_LATCH] << 17;
+                      (uint32_t)clk_run << 15 ^ (uint32_t)rec_erase << 18 ^ (uint32_t)(trk[cur_trk % NTRK].n != 0) << 16 ^ (uint32_t)pat.v[PR_ARP_LATCH] << 17;
         if (fs != drawn_footer) {
             if (message) ui_footer(message, C_INK); else draw_footer(page);
             drawn_footer = fs;

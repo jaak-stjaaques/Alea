@@ -9,6 +9,8 @@
   DICE      every DICE on one note, WILD 60: each its own: ARCSINE far rougher than EXPONENTIAL, CAUCHY calm with
             leaps
   VOICES    VOICES 2, four keys held one after another: only the last two sound
+  OVERDUB   PLAY running, REC on: the track goes on looping, a note played into its rest is added and the rest of the
+            phrase stays; SEL held while recording erases the step it passes, nothing else
   CHANCE    ALGORITHM (CHANCE) at 0: the CLOUD silent; at 50: about half its notes
   WILD      WILD 0, 50, 100 on one note: the wave gets rougher (its slope's RMS against a sine's), never over the ceiling
   STEADY    WILD 100 on C2, C4 and C6: about as rough (each step is scaled by the cycle's length: high notes not wilder)
@@ -246,6 +248,36 @@ def voices():
     check(e[2] > 10 * e[0] and e[3] > 10 * e[1], f"VOICES 2: G4 and C5 sound ({e[2]:.0f}, {e[3]:.0f}), C4 and E4 gave way ({e[0]:.0f}, {e[1]:.0f})")
 
 
+def overdub():
+    print("OVERDUB")
+    # C4 E4 G4 (rest) C5, note by note; FAITH 100; PLAY at 2.0 s: a step every 0.3 s, round every 1.5 s
+    rec = ["800 btn 13", f"900 keys {C4}", "950 keys 0", f"1000 keys {E4}", "1050 keys 0", f"1100 keys {G4}", "1150 keys 0",
+           "1200 btn 3", f"1300 keys {C5}", "1350 keys 0", "1400 btn 13", "1500 btn 11", f"1550 enc {K1} 20"]
+    a4 = 1 << 16
+    lines = STILL + PERC + rec + ["2000 btn 12",
+                                  "3000 btn 13",                      # REC while it loops
+                                  f"4420 keys {a4}", "4520 keys 0",   # A4 into the rest (step 4: 4.4 s)
+                                  "5000 btn 13",                      # REC off
+                                  "9300 btn 13", "9700 btndown 3", "10100 btnup 3", "10600 btn 13"]   # erase what passes ~10.0 s
+    a = run("overdub", lines, 14000)
+    def notes(t0, t1):                          # (every note's pitch, from 20 to 110 ms after it starts)
+        out = []
+        for t in onsets(a, t0, t1):
+            f = freq(seg(a, t + 0.02, t + 0.11))
+            if f > 0:
+                out.append(round(69 + 12 * math.log2(f / 440)))
+        return out
+    during = notes(2.0, 4.35)
+    after = notes(5.9, 9.4)
+    erased = notes(10.4, 13.9)
+    want = [60, 64, 67, 69, 72]
+    check(during[:3] == [60, 64, 67], f"REC on, the track goes on playing: {' '.join(map(str, during))}")
+    k = after.index(60) if 60 in after else -1
+    check(k >= 0 and after[k:k + 5] == want and set(after) == set(want),
+          f"the note added into the rest, the phrase kept: {' '.join(map(str, after))}")
+    check(67 not in erased and set(erased) == {60, 64, 69, 72}, f"SEL held: the step it passed (G4) erased, the rest kept: {' '.join(map(str, erased))}")
+
+
 def chance():
     print("CHANCE")
     base = STILL + PERC + ["700 btn 10", "750 btn 10"]
@@ -400,6 +432,7 @@ build()
 pitch()
 dice()
 voices()
+overdub()
 chance()
 wild()
 steady()

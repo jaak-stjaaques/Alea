@@ -30,7 +30,7 @@ with those odds.
 - **CLOUD** (ARP): **DENSITY** (half a note to 20 notes a second), **SPREAD**, **GRAVITY** (pulled down, centred, lifted),
   **GRID** (0: notes fall at truly random moments, like rain; 100: on the sixteenths).
 - **MARKOV** (SEQ): three tracks, each its own length and rate. **FAITH** 100: your phrase, exactly. Lower: it wanders,
-  in your own habits, and comes back when you turn it up. **SIEVE**: which steps may sound (every 3rd *or* every 5th...).
+  in your own habits, and comes back when you turn it up. Record note by note, or **overdub** while it loops. **SIEVE**: which steps may sound (every 3rd *or* every 5th...).
   Record the CLOUD straight into a track, and MARKOV learns from the cloud.
 - **Three effects in parallel**: **GRAINS** (a granular cloud), **DRIFT** (an echo whose time takes a random walk),
   **PAVILION** (a large dark hall), and **CHAOS**: one knob for how restless all three are.
@@ -41,7 +41,7 @@ with those odds.
 
 [Read the operator manual](docs/OPERATOR-MANUAL.md) · [Credits and licenses](LICENSING.md) · [Changelog](CHANGELOG.md)
 
-**Version 0.0.3** builds as `alea_0.0.3.fwsc` (on the `build` branch; a tagged release: `alea-0.0.3.fwsc`). The
+**Version 0.0.4** builds as `alea_0.0.4.fwsc` (on the `build` branch; a tagged release: `alea-0.0.4.fwsc`). The
 host tests and the sound check pass.
 
 ## Build
